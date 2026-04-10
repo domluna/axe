@@ -6,3 +6,4 @@ font-style-bold = false
 font-style-bold-italic = false
 font-synthetic-style = false
 theme = TokyoNight
+font-family = "JuliaMono"
