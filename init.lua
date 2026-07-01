@@ -117,7 +117,16 @@ require('lazy').setup {
   {
     'nvim-telescope/telescope.nvim',
     branch = '0.1.x',
-    event = 'VimEnter',
+    cmd = 'Telescope',
+    keys = {
+      { '<leader>fo', function() require('telescope.builtin').oldfiles() end, desc = '[?] Find recently opened files' },
+      { '<leader>fb', function() require('telescope.builtin').buffers() end, desc = '[ ] Find existing buffers' },
+      { '<C-p>', function() require('telescope.builtin').find_files() end, desc = '[S]earch [F]iles' },
+      { '<leader>r', function() require('telescope.builtin').live_grep() end, desc = '[S]earch by [G]rep' },
+      { '<leader>fh', function() require('telescope.builtin').help_tags() end, desc = '[S]earch [H]elp' },
+      { '<leader>fk', function() require('telescope.builtin').keymaps() end, desc = '[S]earch [K]eymaps' },
+      { '<leader>fd', function() require('telescope.builtin').diagnostics() end, desc = '[S]earch [D]iagnostics' },
+    },
     dependencies = {
       'nvim-lua/plenary.nvim',
       { 'nvim-tree/nvim-web-devicons', enabled = vim.g.have_nerd_font, lazy = true },
@@ -253,18 +262,30 @@ require('lazy').setup {
 
   {
     'nvim-treesitter/nvim-treesitter',
+    branch = 'main',
     build = ':TSUpdate',
     event = { 'BufReadPre', 'BufNewFile' },
     enabled = true,
     dependencies = {
-      'nvim-treesitter/nvim-treesitter-textobjects',
+      { 'nvim-treesitter/nvim-treesitter-textobjects', branch = 'main' },
     },
     config = function()
-      local treesitter = require 'nvim-treesitter.configs'
-      treesitter.setup {
-        highlight = { enable = true },
-        indent = { enable = true },
-        auto_install = true,
+      require('nvim-treesitter').setup()
+      require('nvim-treesitter-textobjects').setup {
+        select = {
+          enable = true,
+          lookahead = true,
+          keymaps = {
+            ['af'] = '@function.outer',
+            ['if'] = '@function.inner',
+            ['ac'] = '@class.outer',
+            ['ic'] = '@class.inner',
+            ['ai'] = '@conditional.outer',
+            ['ii'] = '@conditional.inner',
+            ['al'] = '@loop.outer',
+            ['il'] = '@loop.inner',
+          },
+        },
       }
     end,
   },
@@ -278,6 +299,8 @@ require('lazy').setup {
 
   { -- Autoformat
     'stevearc/conform.nvim',
+    event = { 'BufWritePre' },
+    cmd = { 'ConformInfo' },
     opts = {
       notify_on_error = false,
       format_on_save = function(bufnr)
@@ -312,6 +335,7 @@ require('lazy').setup {
   -- indent guides for Neovim
   {
     'lukas-reineke/indent-blankline.nvim',
+    event = { 'BufReadPost', 'BufNewFile' },
     opts = {
       indent = {
         char = '│',
@@ -387,6 +411,12 @@ require('lazy').setup {
 -- Hide deprecation warnings
 vim.g.deprecation_warnings = false
 
+-- Disable unused legacy providers to speed up startup
+vim.g.loaded_node_provider = 0
+vim.g.loaded_python3_provider = 0
+vim.g.loaded_ruby_provider = 0
+vim.g.loaded_perl_provider = 0
+
 -- Show the current document symbols location from Trouble in lualine
 vim.g.trouble_lualine = true
 
@@ -407,7 +437,11 @@ opt.confirm = true                                      -- Confirm to save chang
 --   diff = '╱',
 --   eob = ' ',
 -- }
+-- LSP-based folding (Neovim 0.11/0.12+)
+opt.foldmethod = 'expr'
+opt.foldexpr = 'v:lua.vim.lsp.foldexpr()'
 opt.foldlevel = 99
+opt.foldlevelstart = 99
 -- opt.formatexpr = "v:lua.require'lazyvim.util'.format.formatexpr()"
 opt.formatoptions = 'jcroqlnt' -- tcqj
 opt.grepformat = '%f:%l:%c:%m'
@@ -458,14 +492,7 @@ vim.keymap.set({ 'n', 't' }, '<C-l>', '<CMD>NavigatorRight<CR>')
 vim.keymap.set({ 'n', 't' }, '<C-k>', '<CMD>NavigatorUp<CR>')
 vim.keymap.set({ 'n', 't' }, '<C-j>', '<CMD>NavigatorDown<CR>')
 
-local builtin = require 'telescope.builtin'
-vim.keymap.set('n', '<leader>fo', builtin.oldfiles, { desc = '[?] Find recently opened files' })
-vim.keymap.set('n', '<leader>fb', builtin.buffers, { desc = '[ ] Find existing buffers' })
-vim.keymap.set('n', '<C-p>', builtin.find_files, { desc = '[S]earch [F]iles' })
-vim.keymap.set('n', '<leader>r', builtin.live_grep, { desc = '[S]earch by [G]rep' })
-vim.keymap.set('n', '<leader>fh', require('telescope.builtin').help_tags, { desc = '[S]earch [H]elp' })
-vim.keymap.set('n', '<leader>fk', builtin.keymaps, { desc = '[S]earch [K]eymaps' })
-vim.keymap.set('n', '<leader>fd', builtin.diagnostics, { desc = '[S]earch [D]iagnostics' })
+
 
 vim.keymap.set('i', 'jk', '<Esc>', { noremap = true, silent = true })
 vim.keymap.set('i', 'kj', '<Esc>', { noremap = true, silent = true })
@@ -489,6 +516,13 @@ local on_attach = function(client, bufnr)
   map('n', '[d', vim.diagnostic.goto_prev, 'Previous Diagnostic')
   map('n', ']d', vim.diagnostic.goto_next, 'Next Diagnostic')
   map('n', '<leader>e', vim.diagnostic.open_float, 'Show Line Diagnostics')
+
+  -- Toggle inlay hints
+  if client:supports_method('textDocument/inlayHint') then
+    map('n', '<leader>th', function()
+      vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = bufnr }), { bufnr = bufnr })
+    end, 'Toggle Inlay Hints')
+  end
 end
 
 vim.api.nvim_create_autocmd('LspAttach', {
@@ -501,54 +535,50 @@ vim.api.nvim_create_autocmd('LspAttach', {
   end,
 })
 
----@param name string
-vim.lsp.enable = function(name)
-  local config_path = vim.fn.stdpath 'config' .. '/lsp/' .. name .. '.lua'
-  if vim.fn.filereadable(config_path) == 1 then
-    local config = dofile(config_path)
-    if config then
-      -- Merge blink.cmp capabilities
-      local blink_installed, blink = pcall(require, 'blink.cmp')
-      if blink_installed then
-        config.capabilities = blink.get_lsp_capabilities(config.capabilities)
-      end
-
-      -- Handle root_dir if strictly using root_markers or missing
-      if not config.root_dir then
-        if config.root_markers then
-          config.root_dir = function(fname)
-            return vim.fs.root(fname, config.root_markers)
-          end
-        else
-          config.root_dir = function(fname)
-            return vim.fs.root(fname, { '.git' }) or vim.fn.getcwd()
-          end
-        end
-      end
-
-      -- Setup FileType autocommand to start LSP
-      if config.filetypes then
-        vim.api.nvim_create_autocmd('FileType', {
-          pattern = config.filetypes,
-          callback = function(ev)
-            vim.lsp.start(config, { bufnr = ev.buf })
-          end,
-        })
-      end
-    end
-  else
-    vim.notify('LSP config not found: ' .. name, vim.log.levels.WARN)
-  end
+-- Global fallback LSP configurations (e.g. merge autocomplete capabilities)
+local blink_installed, blink = pcall(require, 'blink.cmp')
+if blink_installed then
+  vim.lsp.config('*', {
+    capabilities = blink.get_lsp_capabilities(),
+  })
 end
 
-vim.lsp.enable 'clangd'
-vim.lsp.enable 'gopls'
-vim.lsp.enable 'rust-analyzer'
-vim.lsp.enable 'pyrefly'
-vim.lsp.enable 'lua-language-server'
-vim.lsp.enable 'zls'
+-- Enable all of your language servers in a single native line!
+vim.lsp.enable({ 'clangd', 'gopls', 'rust-analyzer', 'pyrefly', 'lua-language-server', 'zls', 'jetls' })
 
-vim.diagnostic.config { virtual_text = true }
+-- Modern, premium diagnostic styling
+vim.diagnostic.config({
+  virtual_text = {
+    spacing = 4,
+    source = "if_many",
+    prefix = "●",
+  },
+  severity_sort = true,
+  float = {
+    border = "rounded",
+    source = "always",
+  },
+})
+
+-- Rounded borders for LSP Hover and Signature Help (replacing deprecated vim.lsp.with)
+local border = "rounded"
+local function with_border(handler, override_config)
+  return function(err, result, ctx, config)
+    return handler(err, result, ctx, vim.tbl_deep_extend('force', config or {}, override_config))
+  end
+end
+vim.lsp.handlers["textDocument/hover"] = with_border(vim.lsp.handlers.hover, { border = border })
+vim.lsp.handlers["textDocument/signatureHelp"] = with_border(vim.lsp.handlers.signature_help, { border = border })
+
+-- Keymap to open mini.files at the current buffer's directory
+vim.keymap.set('n', '-', function()
+  local file = vim.api.nvim_buf_get_name(0)
+  if file == "" then
+    require('mini.files').open(vim.uv.cwd())
+  else
+    require('mini.files').open(file)
+  end
+end, { desc = 'Open mini.files' })
 
 -- autogroups
 ---- This file is automatically loaded by lazyvim.config.init.

@@ -160,3 +160,12 @@ fpath=(/Users/lunaticd/.docker/completions $fpath)
 autoload -Uz compinit
 compinit
 # End of Docker CLI completions
+
+# Added by Antigravity
+export PATH="/Users/lunaticd/.antigravity/antigravity/bin:$PATH"
+
+
+# Added by Antigravity CLI installer
+export PATH="/Users/lunaticd/.local/bin:$PATH"
+
+export PATH="/Users/lunaticd/.julia/bin:$PATH"
