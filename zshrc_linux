@@ -103,3 +103,7 @@ path=('/home/dom/.juliaup/bin' $path)
 export PATH
 
 # <<< juliaup initialize <<<
+
+
+# Added by Antigravity CLI installer
+export PATH="/home/dom/.local/bin:$PATH"

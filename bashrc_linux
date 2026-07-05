@@ -228,3 +228,10 @@ git undo (alias)    ->  jj undo (the ultimate 'save me' button)
         echo "$map" | grep -i "$1"
     fi
 }
+
+export PATH="/opt/nvim-linux-x86_64/bin:$PATH"
+
+
+
+# Added by Antigravity CLI installer
+export PATH="/home/dom/.local/bin:$PATH"
