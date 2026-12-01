@@ -4,13 +4,12 @@ if isinteractive()
     import Pkg
     import REPL
     import REPL.LineEdit
-    import JLFzf
 
     let
         pkgs = [
             "Revise",
             "Chairmarks",
-            "JLFzf",
+            "JLFzf"
             # "BasicAutoloads",
             # "JuliaFormatter",
             # "Debugger",
@@ -20,7 +19,15 @@ if isinteractive()
                 Pkg.add(pkg)
             end
         end
+
+        # Install JETLS app shim (~/.julia/bin/jetls) if missing
+        jetls_bin = joinpath(homedir(), ".julia", "bin", "jetls")
+        if isdefined(Pkg, :Apps) && !isfile(jetls_bin)
+            Pkg.Apps.add(; url = "https://github.com/aviatesk/JETLS.jl", rev = "release")
+        end
     end
+
+    import JLFzf
 
     # import BasicAutoloads
     # BasicAutoloads.register_autoloads([

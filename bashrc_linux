@@ -5,6 +5,20 @@ export LANG="C.UTF8"
 
 export GOPATH="$HOME/go"
 
+path_prepend() {
+  case ":$PATH:" in
+    *":$1:"*) ;;
+    *) export PATH="$1${PATH:+:$PATH}" ;;
+  esac
+}
+
+path_append() {
+  case ":$PATH:" in
+    *":$1:"*) ;;
+    *) export PATH="${PATH:+$PATH:}$1" ;;
+  esac
+}
+
 # History control
 shopt -s histappend
 HISTCONTROL=ignoreboth
@@ -52,7 +66,12 @@ jfmt () {
 export FZF_DEFAULT_OPTS='--height 80% --reverse --inline-info'
 export FZF_DEFAULT_COMMAND="fd --type f --hidden --follow --exclude '{.git,.mypy_cache,node_modules,vendor}/'"
 
-bind -x '"\C-p": nvim $(fzf);'
+fzf_nvim() {
+  local f
+  f=$(fzf) || return
+  [ -n "$f" ] && nvim "$f"
+}
+[[ $- == *i* ]] && bind -x '"\C-p": fzf_nvim'
 
 tm() {
    [[ -n "$TMUX" ]] && change="switch-client" || change="attach-session"
@@ -67,15 +86,15 @@ eval "$(zoxide init bash)"
 
 export PKG_CONFIG_PATH=/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/share/pkgconfig:$PKG_CONFIG_PATH
 
-export PATH="/usr/local/go/bin:$PATH"
-export PATH="$HOME/go/bin:$PATH"
+path_prepend "/usr/local/go/bin"
+path_prepend "$HOME/go/bin"
 
-export PATH="$HOME/.deno/bin:$PATH"
+path_prepend "$HOME/.deno/bin"
 
 if [ -e $HOME/.nix-profile/etc/profile.d/nix.sh ]; then . $HOME/.nix-profile/etc/profile.d/nix.sh; fi # added by Nix installer
 
 # easy place to put manually downloaded binaries
-export PATH="$HOME/bin:$PATH"
+path_prepend "$HOME/bin"
 
 # rust
 . "$HOME/.cargo/env"
@@ -115,19 +134,35 @@ esac
 
 # <<< juliaup initialize <<<
 
+path_prepend "$HOME/.julia/bin"
+
 export FLYCTL_INSTALL="/home/dom/.fly"
-export PATH="$FLYCTL_INSTALL/bin:$PATH"
+path_prepend "$FLYCTL_INSTALL/bin"
 
 BUN_INSTALL="/home/dom/.bun"
-PATH="$BUN_INSTALL/bin:$PATH"
+path_prepend "$BUN_INSTALL/bin"
 
 eval "$(direnv hook bash)"
 
 export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
-[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
+_nvm_alias="default"
+for _ in 1 2 3 4; do
+  [ -f "$NVM_DIR/alias/$_nvm_alias" ] || break
+  _nvm_alias=$(<"$NVM_DIR/alias/$_nvm_alias")
+done
+if [ -d "$NVM_DIR/versions/node/v${_nvm_alias#v}/bin" ]; then
+  path_prepend "$NVM_DIR/versions/node/v${_nvm_alias#v}/bin"
+fi
+unset _nvm_alias
 
-export PATH="$HOME/.local/bin:$PATH"
+nvm() {
+  unset -f nvm
+  [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+  [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
+  nvm "$@"
+}
+
+path_prepend "$HOME/.local/bin"
 
 # Enable programmable completion features
 if [ -f /etc/bash_completion ]; then
@@ -151,38 +186,28 @@ if [ -f '/home/dom/google-cloud-sdk/completion.bash.inc' ]; then . '/home/dom/go
 
 # source "$HOME/.rye/env"
 #
-export PATH="$PATH:/home/dom/.local/share/omakub/bin"
+path_append "/home/dom/.local/share/omakub/bin"
 
 export OMAKUB_PATH="/home/$USER/.local/share/omakub"
 
-source /usr/share/bash-completion/bash_completion
-# source /usr/share/doc/fzf/examples/key-bindings.bash
-
-# Immediately add a trailing slash when autocompleting symlinks to directories
-set mark-symlinked-directories on
-
-# Do not autocomplete hidden files unless the pattern explicitly begins with a dot
-set match-hidden-files off
-
-# Show all autocomplete results at once
-set page-completions off
-
-# If there are more than 200 possible completions for a word, ask to show them all
-set completion-query-items 200
-
-# Show extra file information when completing, like `ls -F` does
-set visible-stats on
+if [[ $- == *i* ]]; then
+  bind 'set mark-symlinked-directories on'
+  bind 'set match-hidden-files off'
+  bind 'set page-completions off'
+  bind 'set completion-query-items 200'
+  bind 'set visible-stats on'
+fi
 
 export DOCKER_HOST=unix:///var/run/docker.sock
 
-export PATH="$PATH:$HOME/squashfs-root/usr/bin"
+path_append "$HOME/squashfs-root/usr/bin"
 
-export PATH="$HOME/.local/kitty.app/bin:$PATH"
+path_prepend "$HOME/.local/kitty.app/bin"
 
 wjj() {
     local map="
 --- BASICS ---
-git init            ->  jj git init --git-repo .
+git init            ->  jj git init --colocate
 git status          ->  jj st
 git log             ->  jj log
 git show            ->  jj show
@@ -200,8 +225,8 @@ git reset --hard    ->  jj abandon
 
 --- BRANCHING & MOVING ---
 git co <branch>     ->  jj edit <rev>
-git checkout -b     ->  jj branch create <name>
-git branch -M main  ->  jj branch set main
+git checkout -b     ->  jj bookmark create <name>
+git branch -M main  ->  jj bookmark set main
 git merge           ->  jj merge -r <rev>
 
 --- STASHING & REBASING ---
@@ -215,6 +240,7 @@ git fetch           ->  jj git fetch
 git pull            ->  jj git fetch + jj rebase/merge
 git push            ->  jj git push
 git push -f         ->  jj git push (jj handles 'rewrites' naturally)
+advance bookmark    ->  jj tug (moves closest bookmark to @-)
 
 --- RECOVERY ---
 git reflog          ->  jj op log
@@ -229,9 +255,13 @@ git undo (alias)    ->  jj undo (the ultimate 'save me' button)
     fi
 }
 
-export PATH="/opt/nvim-linux-x86_64/bin:$PATH"
+if [[ $- == *i* ]] && command -v jj >/dev/null; then
+  source <(COMPLETE=bash jj)
+fi
+
+path_prepend "/opt/nvim-linux-x86_64/bin"
 
 
 
 # Added by Antigravity CLI installer
-export PATH="/home/dom/.local/bin:$PATH"
+path_prepend "/home/dom/.local/bin"

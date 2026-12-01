@@ -2,7 +2,7 @@ vim.g.mapleader = ','
 vim.g.maplocalleader = ','
 
 local lazypath = vim.fn.stdpath 'data' .. '/lazy/lazy.nvim'
-if not vim.loop.fs_stat(lazypath) then
+if not vim.uv.fs_stat(lazypath) then
   vim.fn.system {
     'git',
     'clone',
@@ -116,7 +116,7 @@ require('lazy').setup {
   'tpope/vim-sleuth', -- Detect tabstop and shiftwidth automatically
   {
     'nvim-telescope/telescope.nvim',
-    branch = '0.1.x',
+    version = '*',
     cmd = 'Telescope',
     keys = {
       { '<leader>fo', function() require('telescope.builtin').oldfiles() end, desc = '[?] Find recently opened files' },
@@ -130,9 +130,30 @@ require('lazy').setup {
     dependencies = {
       'nvim-lua/plenary.nvim',
       { 'nvim-tree/nvim-web-devicons', enabled = vim.g.have_nerd_font, lazy = true },
+      {
+        'nvim-telescope/telescope-fzf-native.nvim',
+        build = 'cmake -S. -Bbuild -DCMAKE_BUILD_TYPE=Release && cmake --build build --config Release && cmake --install build --prefix build',
+      },
+      {
+        'nvim-telescope/telescope-ui-select.nvim',
+        init = function()
+          local orig_select = vim.ui.select
+          local wrapper
+          wrapper = function(...)
+            require('lazy').load { plugins = { 'telescope.nvim' } }
+            if vim.ui.select == wrapper then
+              return orig_select(...)
+            end
+            return vim.ui.select(...)
+          end
+          ---@diagnostic disable-next-line: duplicate-set-field
+          vim.ui.select = wrapper
+        end,
+      },
     },
     config = function()
-      require('telescope').setup {
+      local telescope = require 'telescope'
+      telescope.setup {
         defaults = {
           file_ignore_patterns = { 'node_modules' },
           vimgrep_arguments = {
@@ -159,29 +180,19 @@ require('lazy').setup {
             n = {},
           },
         },
-      }
-    end,
-  },
-
-  {
-    'nvim-telescope/telescope-fzf-native.nvim',
-    build = 'cmake -S. -Bbuild -DCMAKE_BUILD_TYPE=Release && cmake --build build --config Release && cmake --install build --prefix build',
-  },
-  {
-    'nvim-telescope/telescope-ui-select.nvim',
-    config = function()
-      require('telescope').setup {
         extensions = {
           ['ui-select'] = {
             require('telescope.themes').get_dropdown {},
           },
         },
       }
-      require('telescope').load_extension 'ui-select'
+      pcall(telescope.load_extension, 'fzf')
+      pcall(telescope.load_extension, 'ui-select')
     end,
   },
   { -- Adds git related signs to the gutter, as well as utilities for managing changes
     'lewis6991/gitsigns.nvim',
+    event = { 'BufReadPre', 'BufNewFile' },
     opts = {
       signs = {
         add = { text = '+' },
@@ -195,7 +206,6 @@ require('lazy').setup {
 
   {
     'amrbashir/nvim-docs-view',
-    opt = true,
     cmd = { 'DocsViewToggle' },
     config = function()
       require('docs-view').setup {
@@ -207,12 +217,19 @@ require('lazy').setup {
 
   {
     'numToStr/Navigator.nvim',
+    keys = {
+      { '<C-h>', '<CMD>NavigatorLeft<CR>', mode = { 'n', 't' } },
+      { '<C-l>', '<CMD>NavigatorRight<CR>', mode = { 'n', 't' } },
+      { '<C-k>', '<CMD>NavigatorUp<CR>', mode = { 'n', 't' } },
+      { '<C-j>', '<CMD>NavigatorDown<CR>', mode = { 'n', 't' } },
+    },
     config = function()
       require('Navigator').setup {}
     end,
   },
   {
     'saghen/blink.cmp',
+    event = { 'BufReadPre', 'BufNewFile', 'InsertEnter' },
     -- optional: provides snippets for the snippet source
     dependencies = { 'rafamadriz/friendly-snippets' },
 
@@ -264,29 +281,50 @@ require('lazy').setup {
     'nvim-treesitter/nvim-treesitter',
     branch = 'main',
     build = ':TSUpdate',
-    event = { 'BufReadPre', 'BufNewFile' },
+    lazy = false,
     enabled = true,
     dependencies = {
       { 'nvim-treesitter/nvim-treesitter-textobjects', branch = 'main' },
     },
     config = function()
       require('nvim-treesitter').setup()
+
+      if vim.fn.executable 'tree-sitter' == 1 then
+        require('nvim-treesitter').install {
+          'bash', 'cpp', 'css', 'go', 'html', 'javascript', 'json',
+          'julia', 'python', 'rust', 'svelte', 'tsx', 'typescript', 'yaml', 'zig',
+        }
+      end
+
+      vim.api.nvim_create_autocmd('FileType', {
+        group = vim.api.nvim_create_augroup('treesitter_start', { clear = true }),
+        callback = function(event)
+          pcall(vim.treesitter.start, event.buf)
+        end,
+      })
+
       require('nvim-treesitter-textobjects').setup {
         select = {
-          enable = true,
           lookahead = true,
-          keymaps = {
-            ['af'] = '@function.outer',
-            ['if'] = '@function.inner',
-            ['ac'] = '@class.outer',
-            ['ic'] = '@class.inner',
-            ['ai'] = '@conditional.outer',
-            ['ii'] = '@conditional.inner',
-            ['al'] = '@loop.outer',
-            ['il'] = '@loop.inner',
-          },
         },
       }
+
+      local select_textobject = require('nvim-treesitter-textobjects.select').select_textobject
+      local textobj_maps = {
+        af = '@function.outer',
+        ['if'] = '@function.inner',
+        ac = '@class.outer',
+        ic = '@class.inner',
+        ai = '@conditional.outer',
+        ii = '@conditional.inner',
+        al = '@loop.outer',
+        il = '@loop.inner',
+      }
+      for lhs, query in pairs(textobj_maps) do
+        vim.keymap.set({ 'x', 'o' }, lhs, function()
+          select_textobject(query, 'textobjects')
+        end, { desc = 'Select ' .. query })
+      end
     end,
   },
   -- Shows context of code line
@@ -307,7 +345,7 @@ require('lazy').setup {
         local disable_filetypes = { c = true, cpp = true, julia = true }
         return {
           timeout_ms = 500,
-          lsp_fallback = not disable_filetypes[vim.bo[bufnr].filetype],
+          lsp_format = disable_filetypes[vim.bo[bufnr].filetype] and 'never' or 'fallback',
         }
       end,
       formatters_by_ft = {
@@ -396,9 +434,6 @@ require('lazy').setup {
         desc = 'Quickfix List (Trouble)',
       },
     },
-    config = function()
-      require('trouble').setup()
-    end,
   },
 }
 
@@ -416,9 +451,6 @@ vim.g.loaded_node_provider = 0
 vim.g.loaded_python3_provider = 0
 vim.g.loaded_ruby_provider = 0
 vim.g.loaded_perl_provider = 0
-
--- Show the current document symbols location from Trouble in lualine
-vim.g.trouble_lualine = true
 
 local opt = vim.opt
 
@@ -487,13 +519,6 @@ vim.keymap.set({ 'n' }, '0', '^', { silent = true })
 -- vim.keymap.set('n', 'k', "v:count == 0 ? 'gk' : 'k'", { expr = true, silent = true })
 -- vim.keymap.set('n', 'j', "v:count == 0 ? 'gj' : 'j'", { expr = true, silent = true })
 
-vim.keymap.set({ 'n', 't' }, '<C-h>', '<CMD>NavigatorLeft<CR>')
-vim.keymap.set({ 'n', 't' }, '<C-l>', '<CMD>NavigatorRight<CR>')
-vim.keymap.set({ 'n', 't' }, '<C-k>', '<CMD>NavigatorUp<CR>')
-vim.keymap.set({ 'n', 't' }, '<C-j>', '<CMD>NavigatorDown<CR>')
-
-
-
 vim.keymap.set('i', 'jk', '<Esc>', { noremap = true, silent = true })
 vim.keymap.set('i', 'kj', '<Esc>', { noremap = true, silent = true })
 
@@ -513,8 +538,8 @@ local on_attach = function(client, bufnr)
   map('n', 'K', vim.lsp.buf.hover, 'Hover Documentation')
   map('n', '<leader>ca', vim.lsp.buf.code_action, 'Code Actions')
   map('n', '<leader>rn', vim.lsp.buf.rename, 'Rename Symbol')
-  map('n', '[d', vim.diagnostic.goto_prev, 'Previous Diagnostic')
-  map('n', ']d', vim.diagnostic.goto_next, 'Next Diagnostic')
+  map('n', '[d', function() vim.diagnostic.jump { count = -1 } end, 'Previous Diagnostic')
+  map('n', ']d', function() vim.diagnostic.jump { count = 1 } end, 'Next Diagnostic')
   map('n', '<leader>e', vim.diagnostic.open_float, 'Show Line Diagnostics')
 
   -- Toggle inlay hints
@@ -535,14 +560,6 @@ vim.api.nvim_create_autocmd('LspAttach', {
   end,
 })
 
--- Global fallback LSP configurations (e.g. merge autocomplete capabilities)
-local blink_installed, blink = pcall(require, 'blink.cmp')
-if blink_installed then
-  vim.lsp.config('*', {
-    capabilities = blink.get_lsp_capabilities(),
-  })
-end
-
 -- Enable all of your language servers in a single native line!
 vim.lsp.enable({ 'clangd', 'gopls', 'rust-analyzer', 'pyrefly', 'lua-language-server', 'zls', 'jetls' })
 
@@ -560,15 +577,8 @@ vim.diagnostic.config({
   },
 })
 
--- Rounded borders for LSP Hover and Signature Help (replacing deprecated vim.lsp.with)
-local border = "rounded"
-local function with_border(handler, override_config)
-  return function(err, result, ctx, config)
-    return handler(err, result, ctx, vim.tbl_deep_extend('force', config or {}, override_config))
-  end
-end
-vim.lsp.handlers["textDocument/hover"] = with_border(vim.lsp.handlers.hover, { border = border })
-vim.lsp.handlers["textDocument/signatureHelp"] = with_border(vim.lsp.handlers.signature_help, { border = border })
+-- Rounded borders for floating windows (LSP hover, signature help, etc.)
+vim.o.winborder = 'rounded'
 
 -- Keymap to open mini.files at the current buffer's directory
 vim.keymap.set('n', '-', function()
@@ -686,7 +696,3 @@ vim.api.nvim_create_autocmd({ 'BufWritePre' }, {
     vim.fn.mkdir(vim.fn.fnamemodify(file, ':p:h'), 'p')
   end,
 })
---
--- Auto-resize splits when terminal window changes size
--- (e.g. when splitting or zooming with tmux)
-vim.api.nvim_create_autocmd({ 'VimResized' }, { pattern = '*', command = 'wincmd =' })

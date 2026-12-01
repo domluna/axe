@@ -104,6 +104,8 @@ export PATH
 
 # <<< juliaup initialize <<<
 
+export PATH="$HOME/.julia/bin:$PATH"
+
 
 # Added by Antigravity CLI installer
 export PATH="/home/dom/.local/bin:$PATH"
