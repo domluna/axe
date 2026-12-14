@@ -102,6 +102,20 @@ path_prepend "$HOME/bin"
 if command -v fzf-share >/dev/null; then
   source "$(fzf-share)/key-bindings.bash"
   source "$(fzf-share)/completion.bash"
+
+  # Sync history from other tmux panes before fzf Ctrl-R searches in-memory fc
+  _fzf_hist_sync() {
+    builtin history -a
+    builtin history -c
+    builtin history -r
+    __fzf_history__
+  }
+
+  if [[ $- == *i* ]]; then
+    bind -m emacs-standard -x '"\C-r": _fzf_hist_sync'
+    bind -m vi-command -x '"\C-r": _fzf_hist_sync'
+    bind -m vi-insert -x '"\C-r": _fzf_hist_sync'
+  fi
 fi
 
 RG() {
