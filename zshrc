@@ -70,9 +70,10 @@ setopt HIST_REDUCE_BLANKS    # Remove superfluous blanks from each command line
 
 # !! Contents within this block are managed by juliaup !!
 
-case ":$PATH:" in *:/Users/lunaticd/.juliaup/bin:*);; *)
-    export PATH=/Users/lunaticd/.juliaup/bin${PATH:+:${PATH}};;
-esac
+path=("${HOME}/.juliaup/bin" $path)
+export PATH
+# Tab completion for juliaup and julia channel selection
+[ -f "${HOME}/.julia/juliaup/completions/zsh.zsh" ] && source "${HOME}/.julia/juliaup/completions/zsh.zsh"
 
 # <<< juliaup initialize <<<
 export PATH=$HOME/opt/anaconda3/bin:$PATH

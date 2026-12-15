@@ -1,4 +1,4 @@
 cursor-style = "block"
 shell-integration-features = no-cursor
 theme = TokyoNight
-font-family = "JuliaMono"
+font-family = "IBM Plex Mono"

@@ -299,7 +299,12 @@ require('lazy').setup {
       vim.api.nvim_create_autocmd('FileType', {
         group = vim.api.nvim_create_augroup('treesitter_start', { clear = true }),
         callback = function(event)
-          pcall(vim.treesitter.start, event.buf)
+          if pcall(vim.treesitter.start, event.buf) then
+            local lang = vim.treesitter.language.get_lang(event.match)
+            if lang and vim.treesitter.query.get(lang, 'indents') then
+              vim.bo[event.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+            end
+          end
         end,
       })
 
@@ -344,12 +349,13 @@ require('lazy').setup {
       format_on_save = function(bufnr)
         local disable_filetypes = { c = true, cpp = true, julia = true }
         return {
-          timeout_ms = 500,
+          timeout_ms = vim.bo[bufnr].filetype == 'julia' and 2000 or 500,
           lsp_format = disable_filetypes[vim.bo[bufnr].filetype] and 'never' or 'fallback',
         }
       end,
       formatters_by_ft = {
         lua = { 'stylua' },
+        julia = { 'runic' },
         go = { 'goimports', 'gofmt' },
         rust = { 'rustfmt' },
         javascript = { 'prettier' },
@@ -454,6 +460,10 @@ vim.g.loaded_perl_provider = 0
 
 local opt = vim.opt
 
+opt.expandtab = true
+opt.shiftwidth = 4
+opt.tabstop = 4
+opt.softtabstop = 4
 opt.autowrite = true -- Enable auto write
 -- only set clipboard if not in ssh, to make sure the OSC 52
 -- integration works automatically. Requires Neovim >= 0.10.0
@@ -469,9 +479,9 @@ opt.confirm = true                                      -- Confirm to save chang
 --   diff = '╱',
 --   eob = ' ',
 -- }
--- LSP-based folding (Neovim 0.11/0.12+)
+-- Treesitter-based folding by default (upgraded to LSP folding in on_attach if supported)
 opt.foldmethod = 'expr'
-opt.foldexpr = 'v:lua.vim.lsp.foldexpr()'
+opt.foldexpr = 'v:lua.vim.treesitter.foldexpr()'
 opt.foldlevel = 99
 opt.foldlevelstart = 99
 -- opt.formatexpr = "v:lua.require'lazyvim.util'.format.formatexpr()"
@@ -547,6 +557,13 @@ local on_attach = function(client, bufnr)
     map('n', '<leader>th', function()
       vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = bufnr }), { bufnr = bufnr })
     end, 'Toggle Inlay Hints')
+  end
+
+  -- Upgrade to LSP folding when supported
+  if client:supports_method('textDocument/foldingRange') then
+    for _, win in ipairs(vim.fn.win_findbuf(bufnr)) do
+      vim.wo[win].foldexpr = 'v:lua.vim.lsp.foldexpr()'
+    end
   end
 end
 
@@ -682,6 +699,15 @@ vim.api.nvim_create_autocmd({ 'FileType' }, {
   pattern = { 'json', 'jsonc', 'json5' },
   callback = function()
     vim.opt_local.conceallevel = 0
+  end,
+})
+
+-- Disable single-quote autopair in Julia (transpose operator A')
+vim.api.nvim_create_autocmd('FileType', {
+  group = augroup 'julia_pairs',
+  pattern = 'julia',
+  callback = function(event)
+    vim.keymap.set('i', "'", "'", { buffer = event.buf })
   end,
 })
 
