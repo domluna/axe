@@ -91,8 +91,6 @@ path_prepend "$HOME/go/bin"
 
 path_prepend "$HOME/.deno/bin"
 
-if [ -e $HOME/.nix-profile/etc/profile.d/nix.sh ]; then . $HOME/.nix-profile/etc/profile.d/nix.sh; fi # added by Nix installer
-
 # easy place to put manually downloaded binaries
 path_prepend "$HOME/bin"
 

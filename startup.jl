@@ -9,8 +9,8 @@ if isinteractive()
         pkgs = [
             "Revise",
             "Chairmarks",
-            "JLFzf"
-            # "BasicAutoloads",
+            "JLFzf",
+            "BasicAutoloads",
             # "JuliaFormatter",
             # "Debugger",
         ]
@@ -29,23 +29,23 @@ if isinteractive()
 
     import JLFzf
 
-    # import BasicAutoloads
-    # BasicAutoloads.register_autoloads([
-    #     ["@b", "@be"] => :(using Chairmarks),
-    #     [
-    #         "@test",
-    #         "@testset",
-    #         "@test_broken",
-    #         "@test_deprecated",
-    #         "@test_logs",
-    #         "@test_nowarn",
-    #         "@test_skip",
-    #         "@test_throws",
-    #         "@test_warn",
-    #         "@inferred",
-    #     ] => :(using Test),
-    #     # ["@about"]               => :(using About; macro about(x) Expr(:call, About.about, x) end),
-    # ])
+    import BasicAutoloads
+    BasicAutoloads.register_autoloads([
+        ["@b", "@be"] => :(using Chairmarks),
+        [
+            "@test",
+            "@testset",
+            "@test_broken",
+            "@test_deprecated",
+            "@test_logs",
+            "@test_nowarn",
+            "@test_skip",
+            "@test_throws",
+            "@test_warn",
+            "@inferred",
+        ] => :(using Test),
+        # ["@about"]               => :(using About; macro about(x) Expr(:call, About.about, x) end),
+    ])
     # using Debugger
 
     using Revise

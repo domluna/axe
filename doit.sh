@@ -10,6 +10,7 @@ rm $HOME/.config/kitty/kitty.conf
 rm $HOME/.julia/config/startup.jl
 rm $HOME/.config/ghostty/config
 rm -f $HOME/.config/jj/config.toml
+rm -f $HOME/.config/nix/nix.conf
 rm -rf $HOME/.gemini/skills
 rm -rf $HOME/.gemini/config/skills
 rm -rf $HOME/.gemini/policies/
@@ -22,6 +23,7 @@ mkdir -p $HOME/.config/nvim/lsp
 mkdir -p $HOME/.julia/config
 mkdir -p $HOME/.config/kitty
 mkdir -p $HOME/.config/jj
+mkdir -p $HOME/.config/nix
 mkdir -p $HOME/.gemini/{policies,skills}
 mkdir -p $HOME/.gemini/config/skills
 # mkdir -p $HOME/.claude/skills/
@@ -44,6 +46,7 @@ ln -s $PWD/lsp/* $HOME/.config/nvim/lsp/
 ln -s $PWD/kitty.conf $HOME/.config/kitty/kitty.conf
 ln -s $PWD/ghostty_config $HOME/.config/ghostty/config
 ln -s $PWD/jj_config.toml $HOME/.config/jj/config.toml
+ln -s $PWD/nix.conf $HOME/.config/nix/nix.conf
 # gemini
 ln -s $PWD/skills/* $HOME/.gemini/skills
 ln -s $PWD/skills/* $HOME/.gemini/config/skills

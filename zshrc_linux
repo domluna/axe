@@ -72,8 +72,6 @@ export PATH="/home/domluna/go/bin:$PATH"
 
 export PATH="/home/domluna/.deno/bin:$PATH"
 
-if [ -e /home/domluna/.nix-profile/etc/profile.d/nix.sh ]; then . /home/domluna/.nix-profile/etc/profile.d/nix.sh; fi # added by Nix installer
-
 # easy place to put manually downloaded binaries
 export PATH="/home/domluna/bin:$PATH"
 

@@ -479,6 +479,11 @@ opt.autowrite = true -- Enable auto write
 -- only set clipboard if not in ssh, to make sure the OSC 52
 -- integration works automatically. Requires Neovim >= 0.10.0
 opt.clipboard = vim.env.SSH_TTY and '' or 'unnamedplus' -- Sync with system clipboard
+
+-- On Wayland inside tmux without wl-clipboard, avoid broken XWayland xsel/xclip fallback
+if vim.env.WAYLAND_DISPLAY and vim.env.TMUX and vim.fn.executable 'wl-copy' == 0 then
+  vim.g.clipboard = 'tmux'
+end
 opt.completeopt = 'menu,menuone,noselect'
 opt.conceallevel = 2                                    -- Hide * markup for bold and italic, but not markers with substitutions
 opt.confirm = true                                      -- Confirm to save changes before exiting modified buffer
