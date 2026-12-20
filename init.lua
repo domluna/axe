@@ -355,7 +355,7 @@ require('lazy').setup {
       end,
       formatters_by_ft = {
         lua = { 'stylua' },
-        julia = { 'runic' },
+        julia = { 'jlfmt' },
         go = { 'goimports', 'gofmt' },
         rust = { 'rustfmt' },
         javascript = { 'prettier' },
@@ -373,6 +373,17 @@ require('lazy').setup {
         -- Use the "_" filetype to run formatters on filetypes that don't
         -- have other formatters configured.
         ['_'] = { 'trim_whitespace' },
+      },
+      formatters = {
+        jlfmt = {
+          command = 'jlfmt',
+          args = function(_, ctx)
+            return { '--config-dir=' .. ctx.dirname }
+          end,
+          range_args = function(_, ctx)
+            return { '--config-dir=' .. ctx.dirname, '--lines=' .. ctx.range.start[1] .. ':' .. ctx.range['end'][1] }
+          end,
+        },
       },
     },
   },
